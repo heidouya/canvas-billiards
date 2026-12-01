@@ -50,9 +50,15 @@ const RAIL_SEGS = [
 const PHYS_DT = 1 / 240;      // 物理固定步长（防穿透）
 const MAX_SPEED = 1250;       // 满力度球速（逻辑单位/秒）
 const MIN_SHOT_SPEED = 150;   // 最小出杆速度
-const ROLL_DECEL = 200;       // 滚动摩擦减速度
+// 滚动摩擦：分两段。真实台呢上的球不是"匀速变慢"——速度还快的时候阻力占比大、掉了半程之后
+// 反而能拖着滑很久（“滑行感”就是这么来的）。原来整段一律 200，换算成米是 0.5 m/s²，
+// 差不多是真实球台的 4–5 倍，打起来像走在湿布上、半力以内刚推出去就刹住。
+const ROLL_DECEL = 200;       // 高速段滚动摩擦减速度
+const ROLL_DECEL_SLOW = 110;  // 低速段的阻力：球还剩一点速度时多滑一段
+const ROLL_SPLIT = 320;       // 快 / 慢两段的分界速度
 const STOP_SPEED = 7;         // 低于该速度视为静止
-const CUSHION_RESTI = 0.84;   // 库边弹性
+const CUSHION_RESTI = 0.84;   // 库边弹性（跳球 / 躲球这些独立玩法沿用原来那档，别连带改掉它们的难度）
+const RAIL_RESTI = 0.90;      // 主台面库边弹性：每撞一次少丢一半能量，来回更干脆
 const BALL_RESTI = 0.96;      // 球球弹性
 const MAX_DRAG = 84;          // 拖拽多远算满力度（原 250，改成原来的 1/3：少拖一点就满力）
 const AIM_SHORT_LEN = 132;    // 辅助线「短线」档：只画母球方向这么一小段（逻辑像素）

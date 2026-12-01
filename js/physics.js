@@ -24,9 +24,14 @@ function substep(dt) {
 
   for (const b of balls) {
     if (!b.active) continue;
+    // 记下这一物理帧之前的位置：渲染时用它和当前位置做插值（见 render.js 的 drawBalls）
+    b.px = b.x;
+    b.py = b.y;
     const sp = Math.hypot(b.vx, b.vy);
     if (sp === 0) continue;
-    const ns = sp - ROLL_DECEL * dt;
+    // 快 / 慢两段摩擦：高速段照旧，低速段的阻力小一档，球能多滑一段（尾巴不再“一碰就停”）
+    const decel = sp > ROLL_SPLIT ? ROLL_DECEL : ROLL_DECEL_SLOW;
+    const ns = sp - decel * dt;
     if (ns <= STOP_SPEED) {
       b.vx = 0;
       b.vy = 0;
@@ -123,8 +128,8 @@ function collideRails(b) {
 
     const vn = b.vx * nx + b.vy * ny;
     if (vn < 0) {
-      b.vx -= (1 + CUSHION_RESTI) * vn * nx;
-      b.vy -= (1 + CUSHION_RESTI) * vn * ny;
+      b.vx -= (1 + RAIL_RESTI) * vn * nx;
+      b.vy -= (1 + RAIL_RESTI) * vn * ny;
       // 开球有效性判定要用：记录这一杆里碰过库的目标球（同一颗只算一次）
       if (state.shot && state.shot.isBreak && b.id !== 0) {
         const list = state.shot.cushionBalls;
@@ -181,4 +186,24 @@ function stepPhysics(dt) {
     guard++;
   }
   if (guard >= 80) physAcc = 0;
+}
+
+/* 分段摩擦的解析解：给定初速能滑多远 / 想滑多远需要多少初速。
+   电脑反推力度时用它，别再用 √(2·ROLL_DECEL·d)——分段之后那个式子偏硬，
+   会多给 30% 左右的速度，球是能到袋口，但走位和吃库都变毛躁 */
+const COAST_SLOW_D = (ROLL_SPLIT * ROLL_SPLIT - STOP_SPEED * STOP_SPEED) / (2 * ROLL_DECEL_SLOW);
+
+function coastDistance(v) {
+  if (v <= ROLL_SPLIT) return Math.max(0, (v * v - STOP_SPEED * STOP_SPEED) / (2 * ROLL_DECEL_SLOW));
+  return (v * v - ROLL_SPLIT * ROLL_SPLIT) / (2 * ROLL_DECEL) + COAST_SLOW_D;
+}
+
+function speedForDistance(d) {
+  if (d <= COAST_SLOW_D) return Math.sqrt(Math.max(0, 2 * ROLL_DECEL_SLOW * d) + STOP_SPEED * STOP_SPEED);
+  return Math.sqrt(ROLL_SPLIT * ROLL_SPLIT + 2 * ROLL_DECEL * (d - COAST_SLOW_D));
+}
+
+// 滚过 d 之后还剩下 vEnd，那出发时得多快（coastDistance 是"从 v 滑到停"的总里程，两者相减就是这段路上的距离）
+function speedAfterDistance(vEnd, d) {
+  return speedForDistance(coastDistance(vEnd) + d);
 }

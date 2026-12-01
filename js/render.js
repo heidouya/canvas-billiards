@@ -333,9 +333,21 @@ function drawBalls() {
     }
     return;
   }
+  // 渲染插值：物理跑 240Hz（PHYS_DT），屏幕 60Hz，一帧要吃掉 3～5 个子步。
+  // 直接画当前位置的话，帧间隔稍微抖一下就会出现“这帧走 15px、下帧走 26px”的顿挫（球越快越明显）。
+  // 按还没消耗完的 physAcc 在上一物理帧和当前帧之间插值，画出来的位置就严格按真实时间前进，
+  // 代价是延迟一个子步（4ms），肉眼看不出来。只在「这一杆正在滚」时插值：
+  // 瞄准 / 摆球时物理不推进，px 是陈的，插了反而会让球跟不上手
+  const alpha = state.phase === 'shooting' ? clamp(physAcc / PHYS_DT, 0, 1) : 1;
   for (const b of state.balls) {
     if (!b.active) continue;
-    drawBall(b, b.x, b.y);
+    const px = b.px == null ? b.x : b.px;
+    const py = b.py == null ? b.y : b.py;
+    // 位置一下跳很远（重新摆球、换局）：这帧不插值，否则球会从旧位置"飞"过去
+    const jumped = Math.abs(b.x - px) > 40 || Math.abs(b.y - py) > 40;
+    const x = jumped ? b.x : px + (b.x - px) * alpha;
+    const y = jumped ? b.y : py + (b.y - py) * alpha;
+    drawBall(b, x, y);
   }
 }
 

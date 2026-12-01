@@ -149,10 +149,11 @@ function aiPlan(p = 1) {
   const cfg = levelOf(p);
   const best = planFrom({ x: cue.x, y: cue.y }, p);
   if (best && Math.random() < cfg.planChance) {
-    // 目标球需要滚到袋口 → 反推母球初速
-    const vPot = Math.sqrt(2 * ROLL_DECEL * best.dPot * 1.9) + 40;
+    // 目标球需要滚到袋口 → 反推母球初速（余量按"多滚 1.9 倍距离"折算成 1.38 倍速度，
+    // 跟原来 √(2·ROLL_DECEL·1.9d) 是同一个保守程度，只是换成跟分段摩擦一致的算法）
+    const vPot = speedForDistance(best.dPot) * 1.38 + 40;
     const vContact = vPot / Math.max(0.32, best.cut);
-    const v0 = Math.sqrt(vContact * vContact + 2 * ROLL_DECEL * best.dCue);
+    const v0 = speedAfterDistance(vContact, best.dCue);
     return { dir: best.dir, power: clamp(v0 / MAX_SPEED * 1.06, 0.16, 1), pocket: best.pocket };
   }
   return planSafe(cue, p);
